@@ -26,7 +26,11 @@ Passkeys need HTTPS, except on `localhost`.
 
 ## Sign-in
 
-**Use a passkey** works without a username when the passkey was saved on this site (a discoverable credential). Filling in the username limits the check to that account.
+On the login page the passkey button is first and receives the initial focus. External accounts come next. **Sign in with a password** / **Logga in med lösenord** is a collapsed section after them. It opens when the password is the only method, when `YOURLS_PASSKEY_PASSWORD_LOGIN` forces the password form on, or when the browser cannot use passkeys. Where the browser supports it, the username field also offers a passkey through WebAuthn conditional mediation.
+
+The order is **Passkey, then external accounts, then password** unless an admin changes it on the Passkeys page. `get_login_order` and `set_login_order` do the same through AI Connector. The value lists `passkey`, `external`, and `password` once each.
+
+**Sign in with passkey** works without a username when the passkey was saved on this site (a discoverable credential). Filling in the username limits the check to that account.
 
 Each account can keep several passkeys. You can rename or revoke them. Revoking the last passkey is refused while password sign-in is off.
 

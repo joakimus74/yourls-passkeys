@@ -131,6 +131,35 @@ function pk_api_confirm_saved($return)
     ]);
 }
 
+function pk_api_order_get($return)
+{
+    if (is_array($return)) {
+        return $return;
+    }
+    if (pk_api_user() === null) {
+        return pk_error(403, 'Sign in before managing passkeys.');
+    }
+
+    return pk_ok('Login order. Passkey is first unless an admin changes it.', ['order' => pk_login_order()]);
+}
+
+function pk_api_order_set($return)
+{
+    if (is_array($return)) {
+        return $return;
+    }
+    if (pk_api_user() === null) {
+        return pk_error(403, 'Sign in before managing passkeys.');
+    }
+    $parts = array_values(array_filter(array_map('trim', explode(',', pk_request_text('order', 80))), static fn (string $part): bool => $part !== ''));
+    $result = pk_set_login_order($parts);
+    if (!$result['ok']) {
+        return pk_error(400, $result['error']);
+    }
+
+    return pk_ok('Login order saved.', ['order' => $result['order']]);
+}
+
 function pk_api_link($return)
 {
     if (is_array($return)) {
@@ -166,6 +195,8 @@ function pk_filter_actions($actions)
         'create-recovery-codes' => ['Create recovery codes', 'Replace recovery codes. The connector writes them to a vault file and does not leave them in the chat. Previous codes stop working.', true, true, false],
         'confirm-recovery-saved' => ['Confirm recovery codes saved', 'Mark the current recovery codes as saved in a vault after the temporary file has been stored. Does not return the codes.', true, false, true],
         'create-passkey-link' => ['Create passkey link', 'Return a one-time browser link for registering a passkey. The link is shown only once.', true, false, false],
+        'get-login-order' => ['Get login order', 'Read the login page order. Passkey is first unless an admin changed it.', false, false, true],
+        'set-login-order' => ['Set login order', 'Set the login page order. Use passkey, external, and password once each. Passkey first is the default.', true, false, true],
     ];
     foreach ($catalog as $name => [$title, $description, $mutating, $destructive, $idempotent]) {
         $actions[$name] = [

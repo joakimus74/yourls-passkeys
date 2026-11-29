@@ -37,6 +37,8 @@ foreach ([
     'create-recovery-codes' => 'pk_api_codes',
     'confirm-recovery-saved' => 'pk_api_confirm_saved',
     'create-passkey-link' => 'pk_api_link',
+    'get-login-order' => 'pk_api_order_get',
+    'set-login-order' => 'pk_api_order_set',
 ] as $pkAction => $pkCallback) {
     yourls_add_filter('api_action_' . $pkAction, $pkCallback);
 }

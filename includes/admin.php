@@ -77,6 +77,14 @@ function pk_admin_handle(array $post): array
 
         return $empty;
     }
+    if ($form === 'order') {
+        $result = pk_set_login_order(array_map('trim', explode(',', (string) ($post['order'] ?? ''))));
+        if (!$result['ok']) {
+            return ['errors' => [['field' => 'pk-order', 'message' => $result['error']]], 'status' => '', 'codes' => [], 'enroll_url' => ''];
+        }
+
+        return $empty;
+    }
     if ($form === 'link') {
         $issued = pk_create_enroll_token($user);
         $empty['enroll_url'] = pk_endpoint() . '?pk=enroll&token=' . rawurlencode($issued['token']);

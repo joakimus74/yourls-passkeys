@@ -139,6 +139,60 @@ function pk_password_forced_on(): bool
     return defined('YOURLS_PASSKEY_PASSWORD_LOGIN') && YOURLS_PASSKEY_PASSWORD_LOGIN === true;
 }
 
+/**
+ * @return list<string>
+ */
+function pk_login_methods(): array
+{
+    return ['passkey', 'external', 'password'];
+}
+
+/**
+ * @return list<string>
+ */
+function pk_login_order(): array
+{
+    $stored = pk_data()['login_order'] ?? null;
+    $clean = [];
+    if (is_array($stored)) {
+        foreach ($stored as $item) {
+            if (is_string($item) && in_array($item, pk_login_methods(), true) && !in_array($item, $clean, true)) {
+                $clean[] = $item;
+            }
+        }
+    }
+    foreach (pk_login_methods() as $item) {
+        if (!in_array($item, $clean, true)) {
+            $clean[] = $item;
+        }
+    }
+
+    return $clean;
+}
+
+/**
+ * @param list<string> $order
+ * @return array{ok: bool, error: string, order: list<string>}
+ */
+function pk_set_login_order(array $order): array
+{
+    $clean = [];
+    foreach ($order as $item) {
+        if (!is_string($item) || !in_array($item, pk_login_methods(), true) || in_array($item, $clean, true)) {
+            return ['ok' => false, 'error' => 'The login order must list passkey, external, and password once each.', 'order' => pk_login_order()];
+        }
+        $clean[] = $item;
+    }
+    if (count($clean) !== 3) {
+        return ['ok' => false, 'error' => 'The login order must list passkey, external, and password once each.', 'order' => pk_login_order()];
+    }
+    $data = pk_data();
+    $data['login_order'] = $clean;
+    pk_save($data);
+
+    return ['ok' => true, 'error' => '', 'order' => $clean];
+}
+
 function pk_password_login_enabled(): bool
 {
     if (pk_password_forced_on()) {
