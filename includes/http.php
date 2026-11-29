@@ -108,6 +108,36 @@ function pk_send_json(array $payload): void
     exit;
 }
 
+function pk_login_headers(mixed $context = ''): void
+{
+    if (is_array($context)) {
+        $context = (string) ($context[0] ?? '');
+    }
+    if ($context !== 'login' || headers_sent()) {
+        return;
+    }
+    $GLOBALS['yourls_login_frame_deny'] = true;
+    header('X-Frame-Options: DENY');
+    header('X-Content-Type-Options: nosniff');
+    header('Referrer-Policy: no-referrer');
+    header("Content-Security-Policy: frame-ancestors 'none'");
+}
+
+function pk_shunt_frame_header(mixed $shunt): mixed
+{
+    return !empty($GLOBALS['yourls_login_frame_deny']) ? true : $shunt;
+}
+
+function pk_cookie_httponly(mixed $value): bool
+{
+    return true;
+}
+
+function pk_cookie_samesite(mixed $value): string
+{
+    return 'Lax';
+}
+
 function pk_send_page(string $html, int $status = 200): void
 {
     if (!headers_sent()) {
@@ -115,8 +145,9 @@ function pk_send_page(string $html, int $status = 200): void
         header('Content-Type: text/html; charset=UTF-8');
         header('Cache-Control: no-store');
         header('X-Content-Type-Options: nosniff');
+        header('X-Frame-Options: DENY');
         header('Referrer-Policy: no-referrer');
-        header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; base-uri 'none'");
+        header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
     }
     echo $html;
     exit;
@@ -128,7 +159,8 @@ function pk_public_document(string $title, string $body): string
     $h = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
     return '<!DOCTYPE html><html lang="' . $h(pk_lang()) . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
-        . '<title>' . $h($title) . '</title><style>' . pk_admin_css($colors) . '</style></head><body><a class="pk-skip" href="#pk-main">'
+        . '<title>' . $h($title) . '</title><style>body{margin:0;background:' . $h((string) ($colors['background'] ?? '#ffffff'))
+        . ';color:' . $h((string) ($colors['text'] ?? '#1a1a1a')) . '}' . pk_admin_css($colors) . '</style></head><body><a class="pk-skip" href="#pk-main">'
         . $h(pk_lang() === 'sv' ? 'Hoppa till innehållet' : 'Skip to content') . '</a><main id="pk-main">' . $body . '</main></body></html>';
 }
 
@@ -184,8 +216,11 @@ function pk_body_class(mixed $class): string
     return trim($class);
 }
 
-function pk_login_head(string $context = ''): void
+function pk_login_head(mixed $context = ''): void
 {
+    if (is_array($context)) {
+        $context = (string) ($context[0] ?? '');
+    }
     if ($context !== 'login') {
         return;
     }

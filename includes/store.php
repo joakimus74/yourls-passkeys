@@ -202,9 +202,6 @@ function pk_password_login_enabled(): bool
     return pk_data()['password_login'] !== false;
 }
 
-/**
- * @return array{ok: bool, error: string}
- */
 function pk_linked_identity_count(): int
 {
     if (function_exists('oidc_usable_link_count')) {

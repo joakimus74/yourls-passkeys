@@ -36,7 +36,8 @@ function pk_t(string $key, ?string $lang = null): string
             'order_external_password' => 'External accounts, then password, then passkey',
             'order_password' => 'Password, then passkey, then external accounts',
             'order_password_external' => 'Password, then external accounts, then passkey',
-            'hint' => 'A passkey signs you in without the password. Leave the username empty if this device should recognise you.',
+            'hint' => 'A passkey signs you in without the password. Leave the username empty if this device should recognise you. This check expires after 2 minutes. If it expires, start again. You can start again as many times as you need.',
+            'enroll_time' => 'This registration link expires after 15 minutes. Ask for a new link if it expires. Nothing you typed is lost, because the passkey is created in the browser.',
             'unsupported' => 'This browser cannot use passkeys.',
             'failed' => 'The passkey could not be verified.',
             'expired' => 'This sign-in expired. Try again.',
@@ -91,7 +92,8 @@ function pk_t(string $key, ?string $lang = null): string
             'order_external_password' => 'Externa konton, sedan lösenord, sedan passkey',
             'order_password' => 'Lösenord, sedan passkey, sedan externa konton',
             'order_password_external' => 'Lösenord, sedan externa konton, sedan passkey',
-            'hint' => 'En lösennyckel loggar in dig utan lösenordet. Lämna användarnamnet tomt om den här enheten ska känna igen dig.',
+            'hint' => 'En lösennyckel loggar in dig utan lösenordet. Lämna användarnamnet tomt om den här enheten ska känna igen dig. Kontrollen går ut efter 2 minuter. Börja om om den går ut. Du kan börja om så många gånger du behöver.',
+            'enroll_time' => 'Registreringslänken går ut efter 15 minuter. Be om en ny länk om den går ut. Ingenting du skrev försvinner, eftersom lösennyckeln skapas i webbläsaren.',
             'unsupported' => 'Den här webbläsaren kan inte använda lösennycklar.',
             'failed' => 'Lösennyckeln kunde inte verifieras.',
             'expired' => 'Inloggningen gick ut. Försök igen.',
@@ -166,7 +168,7 @@ function pk_enroll_html(string $user, string $token = ''): string
     $lang = pk_lang();
     $h = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
-    return '<h1>' . $h(pk_t('create', $lang)) . '</h1>'
+    return '<h1>' . $h(pk_t('create', $lang)) . '</h1><p>' . $h(pk_t('enroll_time', $lang)) . '</p>'
         . '<p><label for="pk-name">' . $h(pk_t('name', $lang)) . '</label></p>'
         . '<input id="pk-name" type="text" value="' . $h(pk_t('create', $lang)) . '">'
         . '<p><button type="button" id="pk-create" data-pk-user="' . $h($user) . '" data-pk-token="' . $h($token) . '" data-pk-root="' . $h(pk_endpoint()) . '">' . $h(pk_t('create', $lang)) . '</button></p>'
@@ -230,7 +232,8 @@ function pk_script(string $mode): string
         . 'var out={challengeId:options.challengeId,id:cred.id,rawId:unb(cred.rawId),clientDataJSON:unb(cred.response.clientDataJSON)};'
         . 'if(mode==="register"){out.attestationObject=unb(cred.response.attestationObject);out.user=button.getAttribute("data-pk-user")||"";out.token=button.getAttribute("data-pk-token")||"";out.name=(document.getElementById("pk-name")||{}).value||"";}else{out.authenticatorData=unb(cred.response.authenticatorData);out.signature=unb(cred.response.signature);}'
         . 'var done=await fetch(root+"?pk="+(mode==="register"?"register-finish":"login-finish"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(out)});'
-        . 'var result=await done.json();if(!result.ok){say(result.error||"");return;}say(result.message||"ok");if(result.redirect){window.setTimeout(function(){window.location.assign(result.redirect);},300);}}'
+        . 'var result=await done.json();if(!result.ok){say(result.error||"");return;}say(result.message||"ok");if(result.redirect&&same(result.redirect)){window.setTimeout(function(){window.location.assign(result.redirect);},300);}}'
+        . 'function same(url){try{return new URL(url,window.location.href).origin===window.location.origin;}catch(err){return false;}}'
         . 'var button=document.getElementById(mode==="register"?"pk-create":"pk-login");if(!button)return;'
         . 'button.addEventListener("click",function(){run(button).catch(function(e){say((e&&e.message)?e.message:' . json_encode(pk_t('failed')) . ');});});'
         . 'var recover=document.getElementById("pk-recovery-submit");if(recover){recover.addEventListener("click",function(){'
@@ -247,7 +250,7 @@ function pk_script(string $mode): string
         . 'return navigator.credentials.get({mediation:"conditional",publicKey:options.publicKey,signal:window.pkConditionalAbort.signal}).then(function(cred){'
         . 'if(!cred)return null;var out={challengeId:options.challengeId,id:cred.id,rawId:unb(cred.rawId),clientDataJSON:unb(cred.response.clientDataJSON),authenticatorData:unb(cred.response.authenticatorData),signature:unb(cred.response.signature)};'
         . 'return fetch(root+"?pk=login-finish",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(out)}).then(function(done){return done.json();});});})'
-        . '.then(function(result){if(!result||!result.ok){if(result&&result.error)say(result.error);return;}say(result.message||"ok");if(result.redirect)window.location.assign(result.redirect);})'
+        . '.then(function(result){if(!result||!result.ok){if(result&&result.error)say(result.error);return;}say(result.message||"ok");if(result.redirect){try{if(new URL(result.redirect,window.location.href).origin===window.location.origin)window.location.assign(result.redirect);}catch(err){}}})'
         . '.catch(function(){});});}'
         . '});</script>';
 }
@@ -389,9 +392,6 @@ function pk_vault_status(string $lang, array $recovery, bool $showingCodes): str
     return '<p id="pk-vault-status">' . $h(pk_t('vault_unsaved', $lang)) . '</p>';
 }
 
-/**
- * @return array<string, string>
- */
 function pk_order_form(string $lang, string $action, string $nonce): string
 {
     $h = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -466,6 +466,7 @@ function pk_admin_css(array $colors): string
         . '.pk time{color:' . $text . '}'
         . 'body.pk-password-off #login form > p,body.pk-password-off #pk-password-fallback{display:none}'
         . '.pk-box h2#pk-login-title{font-size:1.75rem;line-height:1.3;margin:0 0 .75rem}'
+        . '.pk p,.pk-box p,.lc p{overflow-wrap:anywhere}'
         . 'button.pk-primary{display:flex;width:100%;max-width:28rem;min-height:56px;font-size:1.35rem;font-weight:700;justify-content:center}'
         . '#pk-password-fallback{margin-top:1.25rem;border:2px solid ' . $border . ';background:' . $bg . ';color:' . $text . ';max-width:28rem}'
         . '#pk-password-fallback summary{min-height:44px;padding:.7rem 1rem;cursor:pointer;font-weight:700;color:' . $text . '}'
