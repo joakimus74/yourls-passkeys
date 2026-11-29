@@ -1,0 +1,303 @@
+<?php
+
+declare(strict_types=1);
+
+if (!defined('YOURLS_ABSPATH') && !defined('PK_TESTING')) {
+    http_response_code(403);
+    exit;
+}
+
+function pk_lang(): string
+{
+    if (function_exists('fpt_request_lang')) {
+        return fpt_request_lang();
+    }
+    $query = strtolower((string) ($_GET['lang'] ?? ''));
+    if (in_array($query, ['sv', 'en'], true)) {
+        return $query;
+    }
+    $header = strtolower((string) ($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? ''));
+
+    return str_starts_with(trim($header), 'sv') ? 'sv' : 'en';
+}
+
+function pk_t(string $key, ?string $lang = null): string
+{
+    $lang ??= pk_lang();
+    $strings = [
+        'en' => [
+            'use' => 'Use a passkey',
+            'hint' => 'A passkey signs you in without the password. Leave the username empty if this device should recognise you.',
+            'unsupported' => 'This browser cannot use passkeys.',
+            'failed' => 'The passkey could not be verified.',
+            'expired' => 'This sign-in expired. Try again.',
+            'origin' => 'This page is not the expected site for the passkey.',
+            'rate' => 'Too many attempts. Wait and try again.',
+            'counter' => 'This passkey was rejected because its counter went backwards.',
+            'recovery_summary' => 'Use a recovery code',
+            'recovery_user' => 'Username',
+            'recovery_code' => 'Recovery code',
+            'recovery_submit' => 'Sign in with a recovery code',
+            'recovery_bad' => 'That recovery code was not accepted.',
+            'create' => 'Create a passkey',
+            'name' => 'Name for this passkey',
+            'saved' => 'Passkey saved.',
+            'password_off' => 'Password sign-in is turned off. Use a passkey or a recovery code.',
+            'title' => 'Passkeys',
+            'list' => 'Passkey list',
+            'intro' => 'Each person can keep more than one passkey. Password sign-in stays on until a passkey exists.',
+            'none' => 'No passkeys yet.',
+            'revoke' => 'Revoke',
+            'rename' => 'Rename',
+            'password' => 'Password sign-in',
+            'password_on' => 'Password sign-in is on.',
+            'password_keep' => 'Password sign-in is off.',
+            'turn_off' => 'Turn password sign-in off',
+            'turn_on' => 'Turn password sign-in on',
+            'codes' => 'Generate new recovery codes',
+            'codes_once' => 'Save these codes now. They are shown only once, and the previous codes no longer work.',
+            'link' => 'Create a one-time registration link',
+            'link_help' => 'Open this link in the browser where you want the passkey. It works for 15 minutes.',
+            'add' => 'Add a passkey on this device',
+            'last' => 'Turn password sign-in back on before revoking the last passkey.',
+            'kill' => 'Password sign-in is forced on in config.php.',
+        ],
+        'sv' => [
+            'use' => 'Använd en lösennyckel',
+            'hint' => 'En lösennyckel loggar in dig utan lösenordet. Lämna användarnamnet tomt om den här enheten ska känna igen dig.',
+            'unsupported' => 'Den här webbläsaren kan inte använda lösennycklar.',
+            'failed' => 'Lösennyckeln kunde inte verifieras.',
+            'expired' => 'Inloggningen gick ut. Försök igen.',
+            'origin' => 'Den här sidan är inte den webbplats lösennyckeln tillhör.',
+            'rate' => 'För många försök. Vänta och försök igen.',
+            'counter' => 'Lösennyckeln avvisades eftersom räknaren gick bakåt.',
+            'recovery_summary' => 'Använd en återställningskod',
+            'recovery_user' => 'Användarnamn',
+            'recovery_code' => 'Återställningskod',
+            'recovery_submit' => 'Logga in med en återställningskod',
+            'recovery_bad' => 'Den återställningskoden godkändes inte.',
+            'create' => 'Skapa en lösennyckel',
+            'name' => 'Namn på lösennyckeln',
+            'saved' => 'Lösennyckeln sparades.',
+            'password_off' => 'Lösenordsinloggning är avstängd. Använd en lösennyckel eller en återställningskod.',
+            'title' => 'Lösennycklar',
+            'list' => 'Lista över lösennycklar',
+            'intro' => 'Varje person kan ha flera lösennycklar. Lösenordsinloggning är på tills en lösennyckel finns.',
+            'none' => 'Inga lösennycklar ännu.',
+            'revoke' => 'Återkalla',
+            'rename' => 'Byt namn',
+            'password' => 'Lösenordsinloggning',
+            'password_on' => 'Lösenordsinloggning är på.',
+            'password_keep' => 'Lösenordsinloggning är av.',
+            'turn_off' => 'Stäng av lösenordsinloggning',
+            'turn_on' => 'Slå på lösenordsinloggning',
+            'codes' => 'Skapa nya återställningskoder',
+            'codes_once' => 'Spara koderna nu. De visas bara en gång, och de tidigare koderna slutar fungera.',
+            'link' => 'Skapa en engångslänk för registrering',
+            'link_help' => 'Öppna länken i webbläsaren där lösennyckeln ska sparas. Den gäller i 15 minuter.',
+            'add' => 'Lägg till en lösennyckel på den här enheten',
+            'last' => 'Slå på lösenordsinloggning innan du återkallar den sista lösennyckeln.',
+            'kill' => 'Lösenordsinloggning är tvingad på i config.php.',
+        ],
+    ];
+
+    return $strings[$lang][$key] ?? $strings['en'][$key] ?? $key;
+}
+
+function pk_login_html(): string
+{
+    $lang = pk_lang();
+    $h = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $off = pk_password_login_enabled() ? '' : '<p class="pk-note" role="status">' . $h(pk_t('password_off', $lang)) . '</p>';
+
+    return $off
+        . '<div class="pk-box" lang="' . $h($lang) . '">'
+        . '<p id="pk-hint">' . $h(pk_t('hint', $lang)) . '</p>'
+        . '<p><button type="button" id="pk-login" data-pk-root="' . $h(pk_endpoint()) . '">' . $h(pk_t('use', $lang)) . '</button></p>'
+        . '<p id="pk-error" class="pk-error" role="alert"></p>'
+        . '<details><summary>' . $h(pk_t('recovery_summary', $lang)) . '</summary>'
+        . '<form method="post" action="' . $h(pk_endpoint() . '?pk=recover') . '">'
+        . '<p><label for="pk-recovery-user">' . $h(pk_t('recovery_user', $lang)) . '</label><br>'
+        . '<input id="pk-recovery-user" name="pk_user" type="text" autocomplete="username" required></p>'
+        . '<p><label for="pk-recovery-code">' . $h(pk_t('recovery_code', $lang)) . '</label><br>'
+        . '<input id="pk-recovery-code" name="pk_code" type="text" autocomplete="one-time-code" required></p>'
+        . '<p><button type="submit">' . $h(pk_t('recovery_submit', $lang)) . '</button></p>'
+        . '</form></details></div>' . pk_script('login');
+}
+
+function pk_enroll_html(string $user, string $token = ''): string
+{
+    $lang = pk_lang();
+    $h = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+
+    return '<h1>' . $h(pk_t('create', $lang)) . '</h1>'
+        . '<p><label for="pk-name">' . $h(pk_t('name', $lang)) . '</label></p>'
+        . '<input id="pk-name" type="text" value="' . $h(pk_t('create', $lang)) . '">'
+        . '<p><button type="button" id="pk-create" data-pk-user="' . $h($user) . '" data-pk-token="' . $h($token) . '" data-pk-root="' . $h(pk_endpoint()) . '">' . $h(pk_t('create', $lang)) . '</button></p>'
+        . '<p id="pk-error" class="pk-error" role="alert"></p>' . pk_script('register');
+}
+
+function pk_script(string $mode): string
+{
+    $modeJson = json_encode($mode, JSON_THROW_ON_ERROR);
+
+    return '<script>document.addEventListener("DOMContentLoaded",function(){'
+        . 'var mode=' . $modeJson . ';'
+        . 'function b64(s){s=s.replace(/-/g,"+").replace(/_/g,"/");while(s.length%4)s+="=";var b=atob(s),a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a.buffer;}'
+        . 'function unb(buf){var a=new Uint8Array(buf),s="";for(var i=0;i<a.length;i++)s+=String.fromCharCode(a[i]);return btoa(s).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/,"");}'
+        . 'function fix(o){if(!o||typeof o!=="object")return;["challenge","id"].forEach(function(k){if(typeof o[k]==="string")o[k]=b64(o[k]);});if(o.user&&typeof o.user.id==="string")o.user.id=b64(o.user.id);["excludeCredentials","allowCredentials"].forEach(function(list){if(Array.isArray(o[list]))o[list].forEach(function(item){if(item&&typeof item.id==="string")item.id=b64(item.id);});});}'
+        . 'function say(text){var el=document.getElementById("pk-error");if(el)el.textContent=text||"";}'
+        . 'async function run(button){if(!window.PublicKeyCredential){say(' . json_encode(pk_t('unsupported')) . ');return;}'
+        . 'var root=button.getAttribute("data-pk-root");var userEl=document.getElementById("username");var user=userEl?userEl.value.trim():"";'
+        . 'var action=mode==="register"?"register-options":"login-options";'
+        . 'var body=mode==="register"?{user:button.getAttribute("data-pk-user")||"",token:button.getAttribute("data-pk-token")||"",name:(document.getElementById("pk-name")||{}).value||""}:{username:user};'
+        . 'var start=await fetch(root+"?pk="+action,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});'
+        . 'var options=await start.json();if(!options.ok){say(options.error||"");return;}fix(options.publicKey);'
+        . 'var cred=mode==="register"?await navigator.credentials.create({publicKey:options.publicKey}):await navigator.credentials.get({publicKey:options.publicKey});'
+        . 'var out={challengeId:options.challengeId,id:cred.id,rawId:unb(cred.rawId),clientDataJSON:unb(cred.response.clientDataJSON)};'
+        . 'if(mode==="register"){out.attestationObject=unb(cred.response.attestationObject);out.user=button.getAttribute("data-pk-user")||"";out.token=button.getAttribute("data-pk-token")||"";out.name=(document.getElementById("pk-name")||{}).value||"";}else{out.authenticatorData=unb(cred.response.authenticatorData);out.signature=unb(cred.response.signature);}'
+        . 'var done=await fetch(root+"?pk="+(mode==="register"?"register-finish":"login-finish"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(out)});'
+        . 'var result=await done.json();if(!result.ok){say(result.error||"");return;}say(result.message||"ok");if(result.redirect){window.setTimeout(function(){window.location.assign(result.redirect);},300);}}'
+        . 'var button=document.getElementById(mode==="register"?"pk-create":"pk-login");if(!button)return;'
+        . 'button.addEventListener("click",function(){run(button).catch(function(e){say((e&&e.message)?e.message:' . json_encode(pk_t('failed')) . ');});});'
+        . '});</script>';
+}
+
+function pk_endpoint(): string
+{
+    $site = defined('YOURLS_SITE') ? rtrim((string) YOURLS_SITE, '/') . '/' : '';
+
+    return $site === '' ? '/' : $site;
+}
+
+/**
+ * @param array<string, mixed> $model
+ */
+function pk_render_admin(array $model): string
+{
+    $lang = (string) ($model['lang'] ?? 'en');
+    $h = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $colors = pk_colors();
+    $rows = '';
+    foreach ((array) ($model['credentials'] ?? []) as $credential) {
+        if (!is_array($credential)) {
+            continue;
+        }
+        $id = (string) ($credential['id'] ?? '');
+        $rows .= '<tr><th scope="row">' . $h((string) ($credential['name'] ?? '')) . '</th>'
+            . '<td>' . $h(gmdate('Y-m-d', (int) ($credential['created'] ?? 0))) . '</td>'
+            . '<td>' . $h((string) ($credential['counter'] ?? 0)) . '</td><td>'
+            . '<form method="post" action="' . $h((string) ($model['action'] ?? '')) . '"><input type="hidden" name="nonce" value="' . $h((string) ($model['nonce'] ?? '')) . '">'
+            . '<input type="hidden" name="pk_form" value="rename"><input type="hidden" name="id" value="' . $h($id) . '">'
+            . '<label for="pk-name-' . $h($id) . '">' . $h(pk_t('name', $lang)) . '</label>'
+            . '<input id="pk-name-' . $h($id) . '" name="name" type="text" value="' . $h((string) ($credential['name'] ?? '')) . '">'
+            . '<button type="submit">' . $h(pk_t('rename', $lang)) . '</button></form>'
+            . '<form method="post" action="' . $h((string) ($model['action'] ?? '')) . '"><input type="hidden" name="nonce" value="' . $h((string) ($model['nonce'] ?? '')) . '">'
+            . '<input type="hidden" name="pk_form" value="revoke"><input type="hidden" name="id" value="' . $h($id) . '">'
+            . '<button type="submit">' . $h(pk_t('revoke', $lang)) . ' ' . $h((string) ($credential['name'] ?? '')) . '</button></form>'
+            . '</td></tr>';
+    }
+    if ($rows === '') {
+        $rows = '<tr><td colspan="4">' . $h(pk_t('none', $lang)) . '</td></tr>';
+    }
+    $codes = '';
+    foreach ((array) ($model['codes'] ?? []) as $code) {
+        $codes .= '<li><code>' . $h((string) $code) . '</code></li>';
+    }
+    $codeBlock = $codes !== '' ? '<div class="pk-codes" role="status" tabindex="-1"><h3>' . $h(pk_t('codes_once', $lang)) . '</h3><ul>' . $codes . '</ul></div>' : '';
+    $link = (string) ($model['enroll_url'] ?? '');
+    $linkBlock = $link !== '' ? '<p class="pk-codes" role="status">' . $h(pk_t('link_help', $lang)) . ' <a href="' . $h($link) . '">' . $h($link) . '</a></p>' : '';
+    $passwordOn = !empty($model['password_login']);
+    $alert = '';
+    foreach ((array) ($model['errors'] ?? []) as $error) {
+        if (is_array($error)) {
+            $alert .= '<p class="pk-error" role="alert">' . $h((string) ($error['message'] ?? '')) . '</p>';
+        }
+    }
+
+    return '<section class="pk" lang="' . $h($lang) . '"><style>' . pk_admin_css($colors) . '</style>'
+        . '<h1 id="pk-title">' . $h(pk_t('title', $lang)) . '</h1><p>' . $h(pk_t('intro', $lang)) . '</p>' . $alert
+        . '<p><button type="button" id="pk-create" data-pk-root="' . $h(pk_endpoint()) . '" data-pk-user="' . $h((string) ($model['user'] ?? '')) . '">' . $h(pk_t('add', $lang)) . '</button></p>'
+        . '<p><label for="pk-name">' . $h(pk_t('name', $lang)) . '</label></p><input id="pk-name" type="text" value="' . $h(pk_t('create', $lang)) . '">'
+        . '<p id="pk-error" class="pk-error" role="alert"></p>'
+        . '<div class="pk-scroll" tabindex="0" role="region" aria-label="' . $h(pk_t('list', $lang)) . '"><table><caption>' . $h(pk_t('list', $lang)) . '</caption><thead><tr>'
+        . '<th scope="col">' . $h(pk_t('name', $lang)) . '</th><th scope="col">UTC</th><th scope="col">#</th><th scope="col">' . $h(pk_t('rename', $lang)) . '</th>'
+        . '</tr></thead><tbody>' . $rows . '</tbody></table></div>'
+        . '<form method="post" action="' . $h((string) ($model['action'] ?? '')) . '"><fieldset><legend>' . $h(pk_t('password', $lang)) . '</legend>'
+        . '<p>' . $h($passwordOn ? pk_t('password_on', $lang) : pk_t('password_keep', $lang)) . (pk_password_forced_on() ? ' ' . $h(pk_t('kill', $lang)) : '') . '</p>'
+        . '<input type="hidden" name="nonce" value="' . $h((string) ($model['nonce'] ?? '')) . '"><input type="hidden" name="pk_form" value="password">'
+        . '<input type="hidden" name="enabled" value="' . ($passwordOn ? '0' : '1') . '">'
+        . '<button type="submit">' . $h($passwordOn ? pk_t('turn_off', $lang) : pk_t('turn_on', $lang)) . '</button></fieldset></form>'
+        . '<form method="post" action="' . $h((string) ($model['action'] ?? '')) . '"><input type="hidden" name="nonce" value="' . $h((string) ($model['nonce'] ?? '')) . '">'
+        . '<input type="hidden" name="pk_form" value="codes"><button type="submit">' . $h(pk_t('codes', $lang)) . '</button></form>' . $codeBlock
+        . '<form method="post" action="' . $h((string) ($model['action'] ?? '')) . '"><input type="hidden" name="nonce" value="' . $h((string) ($model['nonce'] ?? '')) . '">'
+        . '<input type="hidden" name="pk_form" value="link"><button type="submit">' . $h(pk_t('link', $lang)) . '</button></form>' . $linkBlock
+        . pk_script('register') . '</section>';
+}
+
+/**
+ * @return array<string, string>
+ */
+function pk_colors(): array
+{
+    if (function_exists('fpt_active_theme')) {
+        $theme = fpt_active_theme();
+        if (is_array($theme) && is_array($theme['colors'] ?? null)) {
+            return $theme['colors'];
+        }
+    }
+
+    return [
+        'background' => '#ffffff',
+        'surface' => '#f3f1ea',
+        'text' => '#1a1a1a',
+        'accent' => '#0a2f66',
+        'accent_text' => '#ffffff',
+        'border' => '#1a1a1a',
+        'focus' => '#0a2f66',
+    ];
+}
+
+/**
+ * @param array<string, string> $colors
+ */
+function pk_admin_css(array $colors): string
+{
+    $bg = (string) ($colors['background'] ?? '#ffffff');
+    $surface = (string) ($colors['surface'] ?? '#f3f1ea');
+    $text = (string) ($colors['text'] ?? '#1a1a1a');
+    $accent = (string) ($colors['accent'] ?? '#0a2f66');
+    $accentText = (string) ($colors['accent_text'] ?? '#ffffff');
+    $border = (string) ($colors['border'] ?? '#1a1a1a');
+    $focus = (string) ($colors['focus'] ?? $accent);
+
+    return '.pk,.pk-box{color:' . $text . ';background:' . $bg . ';font:1.125rem/1.5 Georgia,serif}'
+        . '.pk{max-width:72rem}.pk h2,.pk h3{color:' . $text . ';line-height:1.3}'
+        . '.pk a:any-link,.pk-box a:any-link{color:' . $accent . '}'
+        . '.pk button,.pk-box button,.pk input,.pk-box input{font:inherit;color:' . $text . ';background:' . $bg . '}'
+        . '.pk input[type="text"],.pk-box input[type="text"]{display:block;width:min(100%,28rem);min-height:44px;border:2px solid ' . $border . ';border-radius:4px;padding:.4rem .6rem;margin:.25rem 0 .75rem}'
+        . '.pk button,.pk-box button{min-height:44px;min-width:44px;margin:.4rem .4rem .4rem 0;padding:.5rem 1rem;border:3px solid ' . $border . ';border-radius:4px;background:' . $accent . ';color:' . $accentText . ';cursor:pointer}'
+        . '.pk table{border-collapse:collapse;width:100%;background:' . $bg . '}'
+        . '.pk th,.pk td{border:2px solid ' . $border . ';padding:.5rem;text-align:left;vertical-align:top}'
+        . '.pk section,.pk .pk-codes{background:' . $surface . ';border:2px solid ' . $border . ';padding:.75rem 1rem;margin:1rem 0}'
+        . '.pk :focus,.pk-box :focus{outline:none}.pk :focus-visible,.pk-box :focus-visible{outline:3px solid ' . $focus . ';outline-offset:3px}'
+        . '.pk-skip{position:absolute;left:-999px;background:' . $bg . ';color:' . $text . ';padding:.5rem 1rem}'
+        . '.pk-skip:focus{left:1rem;top:1rem;z-index:1}'
+        . '.pk-error{color:' . $text . ';font-weight:700}'
+        . 'body.pk-password-off #login form > p{display:none}'
+        . '@media (prefers-reduced-motion: reduce){.pk *,.pk-box *{animation:none !important;transition:none !important}}';
+}
+
+function pk_current_user(): string
+{
+    if (defined('YOURLS_USER') && is_string(YOURLS_USER) && pk_known_user(YOURLS_USER)) {
+        return YOURLS_USER;
+    }
+
+    return '';
+}
+
+function pk_logged_in(): bool
+{
+    return function_exists('yourls_is_valid_user') && yourls_is_valid_user() === true && pk_current_user() !== '';
+}
