@@ -1,6 +1,6 @@
 # Passkeys for YOURLS
 
-Sign in with a passkey. The normal password form keeps working until you turn it off, and it cannot be turned off until at least one passkey exists.
+Sign in with a passkey. The normal password form keeps working until you turn it off, and it cannot be turned off until at least one passkey or one linked external identity exists.
 
 This plugin is separate from Front Page & Themes. If that plugin is active, the passkey controls use its `fpt_auth_modules` hook and its colours. If it is not active, the controls are added at the bottom of the YOURLS login form.
 
@@ -32,7 +32,7 @@ Each account can keep several passkeys. You can rename or revoke them. Revoking 
 
 ## Fallback
 
-Password sign-in stays on unless an admin turns it off. Turning it off requires at least one passkey. Generate recovery codes first. They are shown once, stored only as hashes, and each code works once. Generating new codes replaces the old ones.
+Password sign-in stays on unless an admin turns it off. Turning it off requires at least one passkey or one linked external identity. Generate recovery codes first. They are shown once, stored only as hashes, and each code works once. Generating new codes replaces the old ones.
 
 If every passkey and recovery code is lost, put this in `user/config.php` and the password form works again:
 

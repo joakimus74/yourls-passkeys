@@ -151,10 +151,23 @@ function pk_password_login_enabled(): bool
 /**
  * @return array{ok: bool, error: string}
  */
+function pk_linked_identity_count(): int
+{
+    if (function_exists('oidc_usable_link_count')) {
+        return oidc_usable_link_count();
+    }
+    if (!function_exists('yourls_apply_filter')) {
+        return 0;
+    }
+    $count = yourls_apply_filter('pk_linked_identities', 0);
+
+    return is_numeric($count) ? (int) $count : 0;
+}
+
 function pk_set_password_login(bool $enabled): array
 {
-    if (!$enabled && pk_credential_count() < 1) {
-        return ['ok' => false, 'error' => 'Password sign-in stays on until at least one passkey exists.'];
+    if (!$enabled && pk_credential_count() < 1 && pk_linked_identity_count() < 1) {
+        return ['ok' => false, 'error' => 'Password sign-in stays on until a passkey or a linked external identity exists.'];
     }
     if (!$enabled && pk_password_forced_on()) {
         return ['ok' => false, 'error' => 'Password sign-in is forced on in config.php.'];
