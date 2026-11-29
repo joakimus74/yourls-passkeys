@@ -94,6 +94,13 @@ function pk_user(string $name): array
     $user['handle'] = is_string($user['handle'] ?? null) ? $user['handle'] : '';
     $user['credentials'] = is_array($user['credentials'] ?? null) ? $user['credentials'] : [];
     $user['recovery'] = is_array($user['recovery'] ?? null) ? $user['recovery'] : [];
+    $meta = is_array($user['recovery_meta'] ?? null) ? $user['recovery_meta'] : [];
+    $user['recovery_meta'] = [
+        'fingerprint' => is_string($meta['fingerprint'] ?? null) ? strtolower($meta['fingerprint']) : '',
+        'created_at' => (int) ($meta['created_at'] ?? 0),
+        'count' => (int) ($meta['count'] ?? 0),
+        'vault_saved_at' => (int) ($meta['vault_saved_at'] ?? 0),
+    ];
 
     return $user;
 }
@@ -366,10 +373,74 @@ function pk_generate_recovery(string $user): array
     $data = pk_data();
     $row = pk_user($user);
     $row['recovery'] = $hashes;
+    $row['recovery_meta'] = [
+        'fingerprint' => pk_recovery_fingerprint($codes),
+        'created_at' => time(),
+        'count' => count($codes),
+        'vault_saved_at' => 0,
+    ];
     $data['users'][$user] = $row;
     pk_save($data);
 
     return $codes;
+}
+
+/**
+ * SHA-256 of the normalised codes, one per line, with no extra blank line.
+ *
+ * @param list<string> $codes
+ */
+function pk_recovery_fingerprint(array $codes): string
+{
+    $lines = [];
+    foreach ($codes as $code) {
+        $lines[] = pk_normalize_recovery((string) $code);
+    }
+
+    return hash('sha256', implode("\n", $lines));
+}
+
+/**
+ * @return array{fingerprint: string, created_at: int, count: int, vault_saved_at: int, remaining: int}
+ */
+function pk_recovery_meta(string $user): array
+{
+    $row = pk_user($user);
+    $meta = $row['recovery_meta'];
+
+    return [
+        'fingerprint' => (string) $meta['fingerprint'],
+        'created_at' => (int) $meta['created_at'],
+        'count' => (int) $meta['count'],
+        'vault_saved_at' => (int) $meta['vault_saved_at'],
+        'remaining' => count($row['recovery']),
+    ];
+}
+
+/**
+ * @return array{ok: bool, error: string, vault_saved_at: int}
+ */
+function pk_mark_recovery_saved(string $user, string $fingerprint): array
+{
+    $fingerprint = strtolower(trim($fingerprint));
+    if (!preg_match('/^[a-f0-9]{64}$/', $fingerprint)) {
+        return ['ok' => false, 'error' => 'The fingerprint is not valid.', 'vault_saved_at' => 0];
+    }
+    $data = pk_data();
+    $row = pk_user($user);
+    $current = (string) $row['recovery_meta']['fingerprint'];
+    if ($current === '' || !hash_equals($current, $fingerprint)) {
+        return ['ok' => false, 'error' => 'That fingerprint does not match the current recovery codes.', 'vault_saved_at' => 0];
+    }
+    $saved = (int) $row['recovery_meta']['vault_saved_at'];
+    if ($saved < 1) {
+        $saved = time();
+        $row['recovery_meta']['vault_saved_at'] = $saved;
+        $data['users'][$user] = $row;
+        pk_save($data);
+    }
+
+    return ['ok' => true, 'error' => '', 'vault_saved_at' => $saved];
 }
 
 function pk_normalize_recovery(string $code): string

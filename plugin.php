@@ -17,6 +17,7 @@ if (!defined('YOURLS_ABSPATH')) {
 define('PK_VERSION', '1.0.0');
 
 require_once __DIR__ . '/includes/store.php';
+require_once __DIR__ . '/includes/vault.php';
 require_once __DIR__ . '/includes/ceremony.php';
 require_once __DIR__ . '/includes/pages.php';
 require_once __DIR__ . '/includes/http.php';
@@ -34,6 +35,7 @@ foreach ([
     'rename-passkey' => 'pk_api_rename',
     'set-password-login' => 'pk_api_password',
     'create-recovery-codes' => 'pk_api_codes',
+    'confirm-recovery-saved' => 'pk_api_confirm_saved',
     'create-passkey-link' => 'pk_api_link',
 ] as $pkAction => $pkCallback) {
     yourls_add_filter('api_action_' . $pkAction, $pkCallback);

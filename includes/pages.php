@@ -56,6 +56,15 @@ function pk_t(string $key, ?string $lang = null): string
             'turn_on' => 'Turn password sign-in on',
             'codes' => 'Generate new recovery codes',
             'codes_once' => 'Save these codes now. They are shown only once, and the previous codes no longer work.',
+            'codes_none' => 'No recovery codes yet.',
+            'vault_unsaved' => 'This set is not marked as saved in a vault.',
+            'vault_saved' => 'This set is marked as saved in a vault.',
+            'vault_when' => 'Saved',
+            'downloads' => 'Download a vault file',
+            'downloads_help' => 'The files contain the same codes. Save one in a password manager, then delete the download from this computer.',
+            'dl_json' => 'Download vault JSON',
+            'dl_op' => 'Download 1Password CSV',
+            'dl_bw' => 'Download Bitwarden JSON',
             'link' => 'Create a one-time registration link',
             'link_help' => 'Open this link in the browser where you want the passkey. It works for 15 minutes.',
             'add' => 'Add a passkey on this device',
@@ -93,6 +102,15 @@ function pk_t(string $key, ?string $lang = null): string
             'turn_on' => 'Slå på lösenordsinloggning',
             'codes' => 'Skapa nya återställningskoder',
             'codes_once' => 'Spara koderna nu. De visas bara en gång, och de tidigare koderna slutar fungera.',
+            'codes_none' => 'Inga återställningskoder ännu.',
+            'vault_unsaved' => 'Den här omgången är inte markerad som sparad i ett valv.',
+            'vault_saved' => 'Den här omgången är markerad som sparad i ett valv.',
+            'vault_when' => 'Sparad',
+            'downloads' => 'Ladda ner en valvfil',
+            'downloads_help' => 'Filerna innehåller samma koder. Spara en i en lösenordshanterare och radera sedan nedladdningen från den här datorn.',
+            'dl_json' => 'Ladda ner valv-JSON',
+            'dl_op' => 'Ladda ner 1Password CSV',
+            'dl_bw' => 'Ladda ner Bitwarden JSON',
             'link' => 'Skapa en engångslänk för registrering',
             'link_help' => 'Öppna länken i webbläsaren där lösennyckeln ska sparas. Den gäller i 15 minuter.',
             'add' => 'Lägg till en lösennyckel på den här enheten',
@@ -200,11 +218,16 @@ function pk_render_admin(array $model): string
     if ($rows === '') {
         $rows = '<tr><td colspan="4">' . $h(pk_t('none', $lang)) . '</td></tr>';
     }
-    $codes = '';
+    $codeList = [];
     foreach ((array) ($model['codes'] ?? []) as $code) {
-        $codes .= '<li><code>' . $h((string) $code) . '</code></li>';
+        if (is_string($code) && $code !== '') {
+            $codeList[] = $code;
+        }
     }
-    $codeBlock = $codes !== '' ? '<div class="pk-codes" role="status" tabindex="-1"><h3>' . $h(pk_t('codes_once', $lang)) . '</h3><ul>' . $codes . '</ul></div>' : '';
+    $recovery = is_array($model['recovery'] ?? null) ? $model['recovery'] : [];
+    $createdAt = (int) ($recovery['created_at'] ?? 0);
+    $codeBlock = pk_codes_block($lang, $codeList, (string) ($model['user'] ?? ''), (string) ($model['site'] ?? ''), $createdAt > 0 ? $createdAt : time());
+    $vaultStatus = pk_vault_status($lang, $recovery, $codeList !== []);
     $link = (string) ($model['enroll_url'] ?? '');
     $linkBlock = $link !== '' ? '<p class="pk-codes" role="status">' . $h(pk_t('link_help', $lang)) . ' <a href="' . $h($link) . '">' . $h($link) . '</a></p>' : '';
     $passwordOn = !empty($model['password_login']);
@@ -229,10 +252,69 @@ function pk_render_admin(array $model): string
         . '<input type="hidden" name="enabled" value="' . ($passwordOn ? '0' : '1') . '">'
         . '<button type="submit">' . $h($passwordOn ? pk_t('turn_off', $lang) : pk_t('turn_on', $lang)) . '</button></fieldset></form>'
         . '<form method="post" action="' . $h((string) ($model['action'] ?? '')) . '"><input type="hidden" name="nonce" value="' . $h((string) ($model['nonce'] ?? '')) . '">'
-        . '<input type="hidden" name="pk_form" value="codes"><button type="submit">' . $h(pk_t('codes', $lang)) . '</button></form>' . $codeBlock
+        . '<input type="hidden" name="pk_form" value="codes"><button type="submit">' . $h(pk_t('codes', $lang)) . '</button></form>' . $vaultStatus . $codeBlock
         . '<form method="post" action="' . $h((string) ($model['action'] ?? '')) . '"><input type="hidden" name="nonce" value="' . $h((string) ($model['nonce'] ?? '')) . '">'
         . '<input type="hidden" name="pk_form" value="link"><button type="submit">' . $h(pk_t('link', $lang)) . '</button></form>' . $linkBlock
         . pk_script('register') . '</section>';
+}
+
+/**
+ * @param list<string> $codes
+ */
+function pk_codes_block(string $lang, array $codes, string $user, string $site, int $createdAt): string
+{
+    if ($codes === []) {
+        return '';
+    }
+    $h = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $items = '';
+    foreach ($codes as $code) {
+        $items .= '<li><code>' . $h($code) . '</code></li>';
+    }
+    $export = pk_vault_export($user !== '' ? $user : 'user', $codes, $createdAt, $site);
+    $pack = json_encode([
+        'vault_json' => $export['vault_json'],
+        'onepassword_csv' => $export['onepassword_csv'],
+        'bitwarden_json' => $export['bitwarden_json'],
+    ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+    $script = '<script>(function(){var node=document.getElementById("pk-vault-export");if(!node)return;'
+        . 'var pack=JSON.parse(node.textContent||"{}");'
+        . 'function save(name,mime,body){var blob=new Blob([body],{type:mime});var url=URL.createObjectURL(blob);var a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);}'
+        . 'function bind(id,name,mime,key){var button=document.getElementById(id);if(button)button.addEventListener("click",function(){save(name,mime,pack[key]||"");});}'
+        . 'bind("pk-dl-json","yourls-recovery.json","application/json","vault_json");'
+        . 'bind("pk-dl-op","yourls-recovery-1password.csv","text/csv","onepassword_csv");'
+        . 'bind("pk-dl-bw","yourls-recovery-bitwarden.json","application/json","bitwarden_json");'
+        . '})();</script>';
+
+    return '<div class="pk-codes"><h2 id="pk-codes-title">' . $h(pk_t('codes_once', $lang)) . '</h2>'
+        . '<ul>' . $items . '</ul>'
+        . '<div role="group" aria-labelledby="pk-downloads-label"><p id="pk-downloads-label">' . $h(pk_t('downloads', $lang)) . '</p>'
+        . '<p id="pk-downloads-help">' . $h(pk_t('downloads_help', $lang)) . '</p>'
+        . '<button type="button" id="pk-dl-json" aria-describedby="pk-downloads-help">' . $h(pk_t('dl_json', $lang)) . '</button>'
+        . '<button type="button" id="pk-dl-op" aria-describedby="pk-downloads-help">' . $h(pk_t('dl_op', $lang)) . '</button>'
+        . '<button type="button" id="pk-dl-bw" aria-describedby="pk-downloads-help">' . $h(pk_t('dl_bw', $lang)) . '</button></div>'
+        . '<script type="application/json" id="pk-vault-export">' . $pack . '</script>' . $script . '</div>';
+}
+
+/**
+ * @param array<string, mixed> $recovery
+ */
+function pk_vault_status(string $lang, array $recovery, bool $showingCodes): string
+{
+    $h = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $saved = $showingCodes ? 0 : (int) ($recovery['vault_saved_at'] ?? 0);
+    $count = (int) ($recovery['count'] ?? 0);
+    if ($saved > 0) {
+        $iso = gmdate('Y-m-d\TH:i:s\Z', $saved);
+        $label = gmdate('Y-m-d H:i', $saved) . ' UTC';
+
+        return '<p id="pk-vault-status">' . $h(pk_t('vault_saved', $lang)) . ' <span>' . $h(pk_t('vault_when', $lang)) . ' <time datetime="' . $h($iso) . '">' . $h($label) . '</time></span></p>';
+    }
+    if ($count < 1 && !$showingCodes) {
+        return '<p id="pk-vault-status">' . $h(pk_t('codes_none', $lang)) . '</p>';
+    }
+
+    return '<p id="pk-vault-status">' . $h(pk_t('vault_unsaved', $lang)) . '</p>';
 }
 
 /**
@@ -284,6 +366,8 @@ function pk_admin_css(array $colors): string
         . '.pk-skip{position:absolute;left:-999px;background:' . $bg . ';color:' . $text . ';padding:.5rem 1rem}'
         . '.pk-skip:focus{left:1rem;top:1rem;z-index:1}'
         . '.pk-error{color:' . $text . ';font-weight:700}'
+        . '.pk code{color:' . $text . ';font:1rem/1.4 ui-monospace,monospace;background:' . $bg . ';padding:.1rem .25rem}'
+        . '.pk time{color:' . $text . '}'
         . 'body.pk-password-off #login form > p{display:none}'
         . '@media (prefers-reduced-motion: reduce){.pk *,.pk-box *{animation:none !important;transition:none !important}}';
 }

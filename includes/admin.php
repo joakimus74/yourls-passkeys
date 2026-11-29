@@ -32,6 +32,8 @@ function pk_admin_page(): void
         'enroll_url' => $result['enroll_url'],
         'nonce' => function_exists('yourls_create_nonce') ? yourls_create_nonce('passkeys') : '',
         'action' => 'plugins.php?page=passkeys',
+        'recovery' => $user !== '' ? pk_recovery_meta($user) : [],
+        'site' => defined('YOURLS_SITE') ? (string) YOURLS_SITE : '',
     ]);
 }
 

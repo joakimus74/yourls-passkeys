@@ -50,7 +50,21 @@ Failed passkey and recovery attempts are limited to 8 per ten minutes for an add
 
 ## With AI Connector
 
-`list_passkeys` is read-only and does not return recovery codes. `rename_passkey` and `set_password_login` change settings and are not destructive. `set_password_login` still refuses to turn the password off when no passkey exists. `revoke_passkey` and `create_recovery_codes` are destructive. `create_passkey_link` returns a registration URL once. Creating the passkey itself happens in the browser.
+`list_passkeys` is read-only. It reports whether the current recovery set is marked as saved, and it does not return the codes. `rename_passkey` and `set_password_login` change settings and are not destructive. `set_password_login` still refuses to turn the password off when no passkey exists. `revoke_passkey` and `create_recovery_codes` are destructive. `confirm_recovery_codes_saved` marks a set as saved and is not destructive. `create_passkey_link` returns a registration URL once. Creating the passkey itself happens in the browser.
+
+`create_recovery_codes` takes `output`:
+
+- `file` is the default. The connector writes one JSON file, mode `0600`, and the tool result contains the path, the count, and a fingerprint. The codes are not in the result.
+- `vault` writes that JSON file plus a 1Password CSV and a Bitwarden JSON file. The result contains the paths, the count, and the fingerprint.
+- `inline` returns the codes in the tool result. That copies them into the chat transcript. Do not use it.
+
+The tool description tells the agent to import the file into a vault and not to read or repeat the codes. After the file is stored, the agent calls `confirm_recovery_codes_saved` with the fingerprint. That deletes the temporary file and the admin page then shows the set as saved, with the time.
+
+The directory is `YOURLS_RECOVERY_DIR` on the machine that runs the connector, not on the web server. It must be an absolute path. When it is unset, the connector uses a directory under the system temporary directory and still creates the file as mode `0600`.
+
+An optional importer is off unless `YOURLS_RECOVERY_IMPORT_ARGV` is set. The value is a JSON array of strings, not a shell command. The first item is an absolute path to a program. A shell is refused. The program receives the vault JSON on standard input. The codes are not placed in the command. Example: `["/usr/local/bin/save-yourls-recovery"]`.
+
+The fingerprint is the SHA-256 of the codes after removing spaces and hyphens, one code per line. It is not a recovery code. The admin page can download the same three formats while the codes are on screen. They are not stored in the database.
 
 ## Svenska
 
@@ -69,3 +83,5 @@ define('YOURLS_PASSKEY_PASSWORD_LOGIN', true);
 Relying party-id är värdnamnet i `YOURLS_SITE`. Sätt `YOURLS_PASSKEY_RP_ID` om det ska vara ett annat värdnamn. Lösennycklar kräver HTTPS, utom på `localhost`.
 
 Misslyckade försök är högst 8 per tio minuter och adress. Ingen adress hämtas när en lösennyckel kontrolleras.
+
+Återställningskoder kan laddas ner från adminsidan som JSON, 1Password CSV eller Bitwarden JSON. De visas bara den gången. En agent ska använda `create_recovery_codes` utan `inline`, spara filen i ett valv, och sedan anropa `confirm_recovery_codes_saved`. Koderna ska inte skrivas i chatten. Katalogen sätts med `YOURLS_RECOVERY_DIR` på datorn där anslutningen körs.

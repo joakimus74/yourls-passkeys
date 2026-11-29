@@ -36,6 +36,7 @@ function pk_api_list($return)
         'password_login' => pk_password_login_enabled(),
         'password_forced' => pk_password_forced_on(),
         'recovery_left' => pk_recovery_left($user),
+        'recovery' => pk_recovery_meta($user),
     ]);
 }
 
@@ -99,8 +100,35 @@ function pk_api_codes($return)
         return pk_error(403, 'Sign in before managing passkeys.');
     }
     $codes = pk_generate_recovery($user);
+    $meta = pk_recovery_meta($user);
 
-    return pk_ok('Recovery codes. They are shown only this once.', ['codes' => $codes]);
+    return pk_ok('Recovery codes. They are shown only this once. Store them in a vault and do not repeat them.', [
+        'codes' => $codes,
+        'count' => count($codes),
+        'fingerprint' => $meta['fingerprint'],
+        'created_at' => $meta['created_at'],
+        'user' => $user,
+    ]);
+}
+
+function pk_api_confirm_saved($return)
+{
+    if (is_array($return)) {
+        return $return;
+    }
+    $user = pk_api_user();
+    if ($user === null) {
+        return pk_error(403, 'Sign in before managing passkeys.');
+    }
+    $result = pk_mark_recovery_saved($user, pk_request_text('fingerprint', 80));
+    if (!$result['ok']) {
+        return pk_error(400, $result['error']);
+    }
+
+    return pk_ok('Recovery codes are marked as saved in a vault.', [
+        'fingerprint' => pk_recovery_meta($user)['fingerprint'],
+        'vault_saved_at' => $result['vault_saved_at'],
+    ]);
 }
 
 function pk_api_link($return)
@@ -135,7 +163,8 @@ function pk_filter_actions($actions)
         'revoke-passkey' => ['Revoke passkey', 'Revoke one passkey. Refused when it is the last passkey and password sign-in is off.', true, true, true],
         'rename-passkey' => ['Rename passkey', 'Rename one passkey.', true, false, true],
         'set-password-login' => ['Set password login', 'Turn password sign-in on or off. It cannot be turned off until a passkey exists, and a config.php constant can force it on.', true, false, true],
-        'create-recovery-codes' => ['Create recovery codes', 'Replace recovery codes and return the new ones once. Previous codes stop working.', true, true, false],
+        'create-recovery-codes' => ['Create recovery codes', 'Replace recovery codes. The connector writes them to a vault file and does not leave them in the chat. Previous codes stop working.', true, true, false],
+        'confirm-recovery-saved' => ['Confirm recovery codes saved', 'Mark the current recovery codes as saved in a vault after the temporary file has been stored. Does not return the codes.', true, false, true],
         'create-passkey-link' => ['Create passkey link', 'Return a one-time browser link for registering a passkey. The link is shown only once.', true, false, false],
     ];
     foreach ($catalog as $name => [$title, $description, $mutating, $destructive, $idempotent]) {
