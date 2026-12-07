@@ -8,7 +8,7 @@ License: MIT. WebAuthn verification uses [lbuchs/WebAuthn](https://github.com/lb
 
 ## Install
 
-Copy `plugin/passkeys` to `user/plugins/passkeys` and activate **Passkeys**. Open **Passkeys** in the admin menu.
+Clone this repository into `user/plugins/yourls-passkeys` and activate **Passkeys**. Open **Passkeys** in the admin menu.
 
 The relying party id is the host of `YOURLS_SITE`. If the shortener lives in a subdirectory, the id is still the host, not the path. Set this in `user/config.php` when the host should be chosen explicitly:
 
@@ -72,7 +72,32 @@ An optional importer is off unless `YOURLS_RECOVERY_IMPORT_ARGV` is set. The val
 
 The fingerprint is the SHA-256 of the codes after removing spaces and hyphens, one code per line. It is not a recovery code. The admin page can download the same three formats while the codes are on screen. They are not stored in the database.
 
-Requires YOURLS 1.10.5 or newer and PHP 8.1 or newer. To upgrade, replace this folder. Settings stay in the database. Deactivating does not delete them. See [Upgrade and uninstall](../../README.md#upgrade-and-uninstall).
+Requires YOURLS 1.10.5 or newer and PHP 8.1 or newer. To upgrade, replace this folder. Settings stay in the database. Deactivating does not delete them. 
+
+
+## Upgrade and uninstall
+
+Replace this directory, or pull the latest commit, to upgrade. When this plugin needs a library, `vendor/` is already included. Settings stay in the YOURLS database. Deactivating or deleting the plugin does not delete those settings. If password sign-in was turned off, put `define('YOURLS_PASSKEY_PASSWORD_LOGIN', true);` in `user/config.php` before removing [Passkeys](https://github.com/joakimus74/yourls-passkeys), or deactivate that plugin and the password form returns.
+
+## Security
+
+A passkey is checked for challenge, origin, relying-party id, and signature counter. The cookie YOURLS sets afterwards is an HMAC of the username, `HttpOnly`, and `SameSite=Lax`. Recovery codes are stored only as hashes and shown once. Password sign-in stays on until a passkey or a linked identity exists. `define('YOURLS_PASSKEY_PASSWORD_LOGIN', true);` in `user/config.php` forces the password form on. Ceremonies post to `yourls-loader.php`.
+
+Report a vulnerability privately to the maintainer of the install. Do not open a public issue that includes a working exploit, a live token, or a recovery code. See [SECURITY.md](SECURITY.md).
+
+## Accessibility
+
+Pages this plugin renders aim at WCAG 2.2 AAA for contrast, target size, and keyboard use, and at least AA elsewhere. Text, buttons, and links it colours are at least 7:1. Focus is a 3px outline. Action controls are at least 44px on the short side. Errors are exposed as alerts. This is not a certificate for unmodified YOURLS admin screens.
+
+## Other plugins
+
+- [AI Connector](https://github.com/joakimus74/yourls-ai-connector)
+- [QR Styles](https://github.com/joakimus74/yourls-qr-styles)
+- [Affiliate Switch](https://github.com/joakimus74/yourls-affiliate-switch)
+- [Front Page & Themes](https://github.com/joakimus74/yourls-front-themes)
+- [External sign-in](https://github.com/joakimus74/yourls-oidc-login)
+- [Link check](https://github.com/joakimus74/yourls-link-checker)
+- [Hide Version](https://github.com/joakimus74/yourls-hide-version)
 
 ## Svenska
 
