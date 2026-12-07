@@ -72,6 +72,8 @@ An optional importer is off unless `YOURLS_RECOVERY_IMPORT_ARGV` is set. The val
 
 The fingerprint is the SHA-256 of the codes after removing spaces and hyphens, one code per line. It is not a recovery code. The admin page can download the same three formats while the codes are on screen. They are not stored in the database.
 
+Requires YOURLS 1.10.5 or newer and PHP 8.1 or newer. To upgrade, replace this folder. Settings stay in the database. Deactivating does not delete them. See [Upgrade and uninstall](../../README.md#upgrade-and-uninstall).
+
 ## Svenska
 
 Passkeys lägger till inloggning med lösennyckel. Det vanliga lösenordet fungerar tills du stänger av det, och det kan inte stängas av förrän minst en lösennyckel finns.
