@@ -76,21 +76,27 @@ function pk_finish_register(string $user, array $payload): array
     if ($id === '' || !is_string($data->credentialPublicKey ?? null)) {
         return ['ok' => false, 'error' => 'The passkey could not be verified.'];
     }
-    $name = trim((string) ($payload['name'] ?? ''));
-    if ($name === '') {
-        $name = 'Passkey';
-    }
-    $name = substr(preg_replace('/[\x00-\x1F\x7F]/', '', $name) ?? 'Passkey', 0, 80);
     pk_add_credential($user, [
         'id' => $id,
         'public_key' => (string) $data->credentialPublicKey,
         'counter' => (int) ($data->signatureCounter ?? 0),
-        'name' => $name !== '' ? $name : 'Passkey',
+        'name' => pk_credential_name((string) ($payload['name'] ?? '')),
         'created' => time(),
         'used' => 0,
     ]);
 
     return ['ok' => true, 'error' => ''];
+}
+
+function pk_credential_name(string $name): string
+{
+    $name = trim($name);
+    if ($name === '') {
+        $name = 'Passkey';
+    }
+    $name = substr(preg_replace('/[\x00-\x1F\x7F]/', '', $name) ?? 'Passkey', 0, 80);
+
+    return $name !== '' ? $name : 'Passkey';
 }
 
 /**

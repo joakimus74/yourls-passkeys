@@ -224,7 +224,7 @@ function pk_login_head(mixed $context = ''): void
     if ($context !== 'login') {
         return;
     }
-    echo '<style id="pk-login">' . pk_admin_css(pk_colors()) . '</style>';
+    echo '<style id="pk-login-style">' . pk_admin_css(pk_colors()) . '</style>';
 }
 
 function pk_auth_module(mixed $modules): array

@@ -170,7 +170,7 @@ function pk_enroll_html(string $user, string $token = ''): string
 
     return '<h1>' . $h(pk_t('create', $lang)) . '</h1><p>' . $h(pk_t('enroll_time', $lang)) . '</p>'
         . '<p><label for="pk-name">' . $h(pk_t('name', $lang)) . '</label></p>'
-        . '<input id="pk-name" type="text" value="' . $h(pk_t('create', $lang)) . '">'
+        . '<input id="pk-name" type="text" value="" autocomplete="off">'
         . '<p><button type="button" id="pk-create" data-pk-user="' . $h($user) . '" data-pk-token="' . $h($token) . '" data-pk-root="' . $h(pk_endpoint()) . '">' . $h(pk_t('create', $lang)) . '</button></p>'
         . '<p id="pk-error" class="pk-error" role="alert"></p>' . pk_script('register');
 }
@@ -259,7 +259,8 @@ function pk_endpoint(): string
 {
     $site = defined('YOURLS_SITE') ? rtrim((string) YOURLS_SITE, '/') . '/' : '';
 
-    return $site === '' ? '/' : $site;
+    // Point at the loader directly: many hosts have no index file at the YOURLS root, so POSTs to the root 404.
+    return ($site === '' ? '/' : $site) . 'yourls-loader.php';
 }
 
 /**
@@ -314,8 +315,8 @@ function pk_render_admin(array $model): string
 
     return '<section class="pk" lang="' . $h($lang) . '"><style>' . pk_admin_css($colors) . '</style>'
         . '<h1 id="pk-title">' . $h(pk_t('title', $lang)) . '</h1><p>' . $h(pk_t('intro', $lang)) . '</p>' . $alert
+        . '<p><label for="pk-name">' . $h(pk_t('name', $lang)) . '</label></p><input id="pk-name" type="text" value="" autocomplete="off">'
         . '<p><button type="button" id="pk-create" data-pk-root="' . $h(pk_endpoint()) . '" data-pk-user="' . $h((string) ($model['user'] ?? '')) . '">' . $h(pk_t('add', $lang)) . '</button></p>'
-        . '<p><label for="pk-name">' . $h(pk_t('name', $lang)) . '</label></p><input id="pk-name" type="text" value="' . $h(pk_t('create', $lang)) . '">'
         . '<p id="pk-error" class="pk-error" role="alert"></p>'
         . '<div class="pk-scroll" tabindex="0" role="region" aria-label="' . $h(pk_t('list', $lang)) . '"><table><caption>' . $h(pk_t('list', $lang)) . '</caption><thead><tr>'
         . '<th scope="col">' . $h(pk_t('name', $lang)) . '</th><th scope="col">UTC</th><th scope="col">#</th><th scope="col">' . $h(pk_t('rename', $lang)) . '</th>'
@@ -457,6 +458,12 @@ function pk_admin_css(array $colors): string
         . '.pk button,.pk-box button{min-height:44px;min-width:44px;margin:.4rem .4rem .4rem 0;padding:.5rem 1rem;border:3px solid ' . $border . ';border-radius:4px;background:' . $accent . ';color:' . $accentText . ';cursor:pointer}'
         . '.pk table{border-collapse:collapse;width:100%;background:' . $bg . '}'
         . '.pk th,.pk td{border:2px solid ' . $border . ';padding:.5rem;text-align:left;vertical-align:top}'
+        . '.pk *,.pk-box *{box-sizing:border-box}'
+        . '.pk h1{float:none;height:auto;max-width:none;margin:0 0 .5rem}'
+        . '.pk fieldset{border:2px solid ' . $border . ';border-radius:4px;padding:.5rem 1rem .75rem;margin:1rem 0;background:' . $bg . '}'
+        . '.pk legend{padding:0 .4rem;font-weight:700;background:' . $bg . '}'
+        . '.pk caption{caption-side:top;text-align:left;padding:0 0 .4rem;font-weight:700}'
+        . '.pk table{margin-top:.25rem}'
         . '.pk section,.pk .pk-codes{background:' . $surface . ';border:2px solid ' . $border . ';padding:.75rem 1rem;margin:1rem 0}'
         . '.pk :focus,.pk-box :focus{outline:none}.pk :focus-visible,.pk-box :focus-visible{outline:3px solid ' . $focus . ';outline-offset:3px}'
         . '.pk-skip{position:absolute;left:-999px;background:' . $bg . ';color:' . $text . ';padding:.5rem 1rem}'

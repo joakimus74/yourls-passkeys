@@ -24,6 +24,8 @@ define('YOURLS_PASSKEY_ORIGINS', 'https://example.com');
 
 Passkeys need HTTPS, except on `localhost`.
 
+Registration and sign-in post to `YOURLS_SITE/yourls-loader.php`, not to the site root. A front page that redirects `/` would otherwise drop the request.
+
 ## Sign-in
 
 On the login page the passkey button is first and receives the initial focus. External accounts come next. **Sign in with a password** / **Logga in med lösenord** is a collapsed section after them. It opens when the password is the only method, when `YOURLS_PASSKEY_PASSWORD_LOGIN` forces the password form on, or when the browser cannot use passkeys. Where the browser supports it, the username field also offers a passkey through WebAuthn conditional mediation.
@@ -84,7 +86,7 @@ Om alla lösennycklar och koder är borta, lägg detta i `user/config.php` så f
 define('YOURLS_PASSKEY_PASSWORD_LOGIN', true);
 ```
 
-Relying party-id är värdnamnet i `YOURLS_SITE`. Sätt `YOURLS_PASSKEY_RP_ID` om det ska vara ett annat värdnamn. Lösennycklar kräver HTTPS, utom på `localhost`.
+Relying party-id är värdnamnet i `YOURLS_SITE`. Sätt `YOURLS_PASSKEY_RP_ID` om det ska vara ett annat värdnamn. Lösennycklar kräver HTTPS, utom på `localhost`. Registrering och inloggning anropar `YOURLS_SITE/yourls-loader.php`, inte sajtens rot, så en omdirigerande startsida inte tar bort anropet.
 
 Misslyckade försök är högst 8 per tio minuter och adress. Ingen adress hämtas när en lösennyckel kontrolleras.
 
