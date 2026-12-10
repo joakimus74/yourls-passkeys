@@ -50,7 +50,7 @@ define('YOURLS_PASSKEY_PASSWORD_LOGIN', true);
 
 Remove that line after you have a new passkey, if you still want password sign-in off.
 
-Failed passkey and recovery attempts are limited to 8 per ten minutes for an address. No address is fetched when a passkey is checked.
+Failed passkey and recovery attempts are limited to 8 per ten minutes for an address. Checking a passkey does not fetch FIDO metadata or an attestation certificate, and it does not look up an IP address or an email address.
 
 ## Registration link
 
@@ -162,7 +162,7 @@ define('YOURLS_PASSKEY_PASSWORD_LOGIN', true);
 
 Ta bort den raden när du har en ny lösennyckel, om du fortfarande vill ha lösenordsinloggning av.
 
-Misslyckade försök är högst 8 per tio minuter och adress. Ingen adress hämtas när en lösennyckel kontrolleras.
+Misslyckade försök är högst 8 per tio minuter och adress. När en lösennyckel kontrolleras hämtas ingen FIDO-metadata och inget attestationscertifikat, och ingen IP-adress eller e-postadress slås upp.
 
 ### Registreringslänk
 
