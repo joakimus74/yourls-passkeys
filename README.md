@@ -118,3 +118,9 @@ Relying party-id är värdnamnet i `YOURLS_SITE`. Sätt `YOURLS_PASSKEY_RP_ID` o
 Misslyckade försök är högst 8 per tio minuter och adress. Ingen adress hämtas när en lösennyckel kontrolleras.
 
 Återställningskoder kan laddas ner från adminsidan som JSON, 1Password CSV eller Bitwarden JSON. De visas bara den gången. En agent ska använda `create_recovery_codes` utan `inline`, spara filen i ett valv, och sedan anropa `confirm_recovery_codes_saved`. Koderna ska inte skrivas i chatten. Katalogen sätts med `YOURLS_RECOVERY_DIR` på datorn där anslutningen körs.
+
+## How AI was used
+
+This plugin was built with heavy AI assistance, using Cursor cloud agents between November and December 2026. The exact model version for each change was not recorded. I (Joakim Uppsäll-Sjögren) decided what it should do, wrote the requirements, including the accessibility goals, and tested it on my own live YOURLS install. Most of the code, tests and documentation were written by the AI agents, which is why the commits are by `Cursor Agent`. Every change was checked against the automated tests before it was published.
+
+If you find a bug or a security issue, please open an issue.
